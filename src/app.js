@@ -12,30 +12,11 @@ const SalaryRoutes = require("./Routers/Salary.routes");
 const app = express();
 
 // ==================== CORS CONFIGURATION ====================
-// Dynamic CORS - Allow all origins with logging
+// Simple CORS - Allow all origins
 app.use(cors({
-  origin: function (origin, callback) {
-    // Allow requests with no origin (like mobile apps, curl, postman)
-    if (!origin) {
-      return callback(null, true);
-    }
-    
-    // Log the origin for debugging
-    console.log(`CORS request from origin: ${origin}`);
-    
-    // Allow all origins (temporarily for testing)
-    // In production, replace with allowedOrigins array
-    callback(null, true);
-  },
+  origin: '*',
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS', 'HEAD'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-cron-secret', 'X-Requested-With', 'Accept', 'Origin'],
-  exposedHeaders: ['Content-Length', 'X-Requested-With'],
-  maxAge: 86400 // 24 hours cache for preflight requests
 }));
-
-// Handle preflight requests explicitly
-app.options('*', cors());
 
 app.use(express.json());
 
