@@ -29,11 +29,11 @@ const options = {
     servers: [
       {
         url: "http://localhost:8080",
-        description: "Development Server",
+        description: "Development Server (Local)",
       },
       {
-        url: "https://your-production-url.com",
-        description: "Production Server",
+        url: "https://hrms-jkh5.onrender.com",
+        description: "Production Server (Live)",
       },
     ],
     components: {
@@ -496,7 +496,7 @@ const options = {
       { name: "Cron Jobs", description: "Automated background jobs" },
     ],
   },
-  apis: ["./src/Routers/*.routes.js"], // Path to the API routes
+  apis: ["./src/Routers/*.routes.js"],
 };
 
 module.exports = swaggerJsdoc(options);
