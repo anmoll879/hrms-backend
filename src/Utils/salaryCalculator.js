@@ -1,0 +1,74 @@
+/**
+ * Salary Calculation Utilities
+ */
+
+// PF Calculation (12% of Basic + DA)
+const calculatePF = (basic, da = 0) => {
+  const pfBase = basic + da;
+  return Math.min(pfBase * 0.12, 1800); // Max PF contribution is 1800
+};
+
+// Professional Tax (based on monthly salary)
+const calculateProfessionalTax = (monthlySalary) => {
+  if (monthlySalary <= 3000) return 0;
+  if (monthlySalary <= 6000) return 80;
+  if (monthlySalary <= 9000) return 150;
+  if (monthlySalary <= 12000) return 200;
+  return 250;
+};
+
+// Calculate Overtime Pay
+const calculateOvertimePay = (overtimeHours, hourlyRate) => {
+  const overtimeRate = hourlyRate * 1.5; // 1.5x for overtime
+  return overtimeHours * overtimeRate;
+};
+
+// Calculate Late/Absent Deductions
+const calculateAbsentDeduction = (absentDays, dailyRate) => {
+  return absentDays * dailyRate;
+};
+
+const calculateLateDeduction = (lateDays, dailyRate) => {
+  // Late deduction: half-day deduction per late day
+  return lateDays * (dailyRate / 2);
+};
+
+// Calculate Daily Rate from Monthly Salary
+const calculateDailyRate = (monthlySalary, workingDaysInMonth) => {
+  return monthlySalary / workingDaysInMonth;
+};
+
+// Calculate Bonus (Diwali/Performance Bonus)
+const calculateBonus = (monthlySalary, monthsInCompany) => {
+  // Example: 8.33% of basic salary if more than 1 year
+  if (monthsInCompany >= 12) {
+    return monthlySalary * 0.0833;
+  }
+  return 0;
+};
+
+// Calculate Total Working Days in a Month
+const getWorkingDaysInMonth = (year, month) => {
+  const date = new Date(year, month, 1);
+  let workingDays = 0;
+  while (date.getMonth() === month) {
+    const day = date.getDay();
+    // Exclude Sundays (0) and Saturdays (6) if weekend
+    if (day !== 0 && day !== 6) {
+      workingDays++;
+    }
+    date.setDate(date.getDate() + 1);
+  }
+  return workingDays;
+};
+
+module.exports = {
+  calculatePF,
+  calculateProfessionalTax,
+  calculateOvertimePay,
+  calculateAbsentDeduction,
+  calculateLateDeduction,
+  calculateDailyRate,
+  calculateBonus,
+  getWorkingDaysInMonth,
+};
