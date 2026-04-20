@@ -49,7 +49,7 @@ const router = express.Router();
  *       403:
  *         description: Forbidden - Admin only
  */
-router.post("/register", register);
+router.post("/register",auth("Admin"), register);
 
 /**
  * @swagger
