@@ -17,7 +17,7 @@ const router = express.Router();
  * @swagger
  * /crm/v1/api/salary/generate:
  *   post:
- *     summary: Generate salary slip for an employee
+ *     summary: Generate salary slip for an employee (Admin/HR only)
  *     tags: [Salary]
  *     security:
  *       - bearerAuth: []
@@ -44,13 +44,13 @@ const router = express.Router();
  *       201:
  *         description: Salary slip generated successfully
  */
-router.post("/generate", auth("Admin"), generateSalarySlip);
+router.post("/generate", auth("Admin", "Manager"), generateSalarySlip);
 
 /**
  * @swagger
  * /crm/v1/api/salary/bulk-generate:
  *   post:
- *     summary: Generate salary slips for multiple employees
+ *     summary: Generate salary slips for multiple employees (Admin/HR only)
  *     tags: [Salary]
  *     security:
  *       - bearerAuth: []
@@ -74,13 +74,13 @@ router.post("/generate", auth("Admin"), generateSalarySlip);
  *       201:
  *         description: Bulk salary generation completed
  */
-router.post("/bulk-generate", auth("Admin"), generateBulkSalarySlips);
+router.post("/bulk-generate", auth("Admin", "Manager"), generateBulkSalarySlips);
 
 /**
  * @swagger
  * /crm/v1/api/salary/employee/{employeeId}:
  *   get:
- *     summary: Get salary slips for an employee
+ *     summary: Get salary slips for an employee (Admin/HR only)
  *     tags: [Salary]
  *     security:
  *       - bearerAuth: []
@@ -106,13 +106,13 @@ router.post("/bulk-generate", auth("Admin"), generateBulkSalarySlips);
  *       200:
  *         description: Salary slips retrieved
  */
-router.get("/employee/:employeeId", auth("Admin"), getEmployeeSalarySlips);
+router.get("/employee/:employeeId", auth("Admin", "Manager"), getEmployeeSalarySlips);
 
 /**
  * @swagger
  * /crm/v1/api/salary/my-slips:
  *   get:
- *     summary: Get my salary slips (Employee self)
+ *     summary: Get my salary slips (Employee/Manager/Admin self)
  *     tags: [Salary]
  *     security:
  *       - bearerAuth: []
@@ -161,7 +161,7 @@ router.get("/:id", auth("Employee", "Admin", "Manager"), getSalarySlipById);
  * @swagger
  * /crm/v1/api/salary/{id}/update-status:
  *   patch:
- *     summary: Update salary slip payment status
+ *     summary: Update salary slip payment status (Admin/HR only)
  *     tags: [Salary]
  *     security:
  *       - bearerAuth: []
@@ -189,7 +189,7 @@ router.get("/:id", auth("Employee", "Admin", "Manager"), getSalarySlipById);
  *       200:
  *         description: Status updated
  */
-router.patch("/:id/update-status", auth("Admin"), updateSalarySlipStatus);
+router.patch("/:id/update-status", auth("Admin", "Manager"), updateSalarySlipStatus);
 
 /**
  * @swagger
@@ -220,7 +220,7 @@ router.get("/:id/download", auth("Employee", "Admin", "Manager"), downloadSalary
  * @swagger
  * /crm/v1/api/salary/statistics:
  *   get:
- *     summary: Get salary statistics for a month
+ *     summary: Get salary statistics for a month (Admin/HR only)
  *     tags: [Salary]
  *     security:
  *       - bearerAuth: []
@@ -239,6 +239,6 @@ router.get("/:id/download", auth("Employee", "Admin", "Manager"), downloadSalary
  *       200:
  *         description: Salary statistics
  */
-router.get("/statistics", auth("Admin"), getSalaryStatistics);
+router.get("/statistics", auth("Admin", "Manager"), getSalaryStatistics);
 
 module.exports = router;
