@@ -11,10 +11,13 @@ const {
     getAssignedModules,
     getAssignedBugs,
 } = require("../Controllers/Employee.controller");
-const {
-    getMySalarySlips,
-    downloadSalarySlipPDF,
-} = require("../Controllers/Salary.controller");
+
+// ❌ DELETE THESE IMPORTS - Salary APIs yahan se hatao
+// const {
+//     getMySalarySlips,
+//     downloadSalarySlipPDF,
+// } = require("../Controllers/Salary.controller");
+
 const express = require("express");
 const auth = require("../Middlewares/auth.middleware");
 
@@ -229,52 +232,8 @@ router.get('/projects/modules', auth("Employee", "Admin", "Manager"), getAssigne
  */
 router.get('/projects/module/bugs', auth("Employee", "Admin", "Manager"), getAssignedBugs);
 
-/**
- * @swagger
- * /crm/v1/api/employee/salary/my-slips:
- *   get:
- *     summary: Get my salary slips
- *     tags: [Employee, Salary]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: query
- *         name: year
- *         schema:
- *           type: string
- *       - in: query
- *         name: page
- *         schema:
- *           type: integer
- *       - in: query
- *         name: limit
- *         schema:
- *           type: integer
- *     responses:
- *       200:
- *         description: My salary slips
- */
-router.get("/salary/my-slips", auth("Employee", "Admin", "Manager"), getMySalarySlips);
-
-/**
- * @swagger
- * /crm/v1/api/employee/salary/{id}/download:
- *   get:
- *     summary: Download my salary slip PDF
- *     tags: [Employee, Salary]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *     responses:
- *       200:
- *         description: PDF file
- */
-router.get("/salary/:id/download", auth("Employee", "Admin", "Manager"), downloadSalarySlipPDF);
-
+// ❌ DELETE THESE SALARY ROUTES - Duplicate hain, Salary.routes.js mein already hain
+// router.get("/salary/my-slips", auth("Employee", "Admin", "Manager"), getMySalarySlips);
+// router.get("/salary/:id/download", auth("Employee", "Admin", "Manager"), downloadSalarySlipPDF);
 
 module.exports = router;

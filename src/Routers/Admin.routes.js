@@ -55,12 +55,12 @@ const {
     deleteBug,
 } = require("../Controllers/Admin.controller");
 
-// Salary Controllers
-const {
-    generateSalarySlip,
-    generateBulkSalarySlips,
-    getSalaryStatistics,
-} = require("../Controllers/Salary.controller");
+// ❌ DELETE THESE LINES - Salary Controllers (No longer needed here)
+// const {
+//     generateSalarySlip,
+//     generateBulkSalarySlips,
+//     getSalaryStatistics,
+// } = require("../Controllers/Salary.controller");
 
 const router = express.Router();
 
@@ -1006,83 +1006,8 @@ router.post("/projects/modules/bugs/add-comment/:id", auth("Admin"), addCommentT
  */
 router.delete("/projects/modules/bugs/delete/:id", auth("Admin"), deleteBug);
 
+// ❌ DELETE THE ENTIRE SALARY ROUTES SECTION BELOW
 // ==================== SALARY ROUTES (Admin shortcut) ====================
-
-/**
- * @swagger
- * /crm/v1/api/admin/salary/generate:
- *   post:
- *     summary: Generate salary slip (Admin shortcut)
- *     tags: [Admin, Salary]
- *     security:
- *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - employeeId
- *               - month
- *               - year
- *             properties:
- *               employeeId:
- *                 type: string
- *               month:
- *                 type: integer
- *               year:
- *                 type: integer
- */
-router.post("/salary/generate", auth("Admin"), generateSalarySlip);
-
-/**
- * @swagger
- * /crm/v1/api/admin/salary/bulk-generate:
- *   post:
- *     summary: Bulk generate salary slips (Admin shortcut)
- *     tags: [Admin, Salary]
- *     security:
- *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - month
- *               - year
- *             properties:
- *               month:
- *                 type: integer
- *               year:
- *                 type: integer
- *               departmentId:
- *                 type: string
- */
-router.post("/salary/bulk-generate", auth("Admin"), generateBulkSalarySlips);
-
-/**
- * @swagger
- * /crm/v1/api/admin/salary/statistics:
- *   get:
- *     summary: Get salary statistics (Admin shortcut)
- *     tags: [Admin, Salary]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: query
- *         name: month
- *         required: true
- *         schema:
- *           type: integer
- *       - in: query
- *         name: year
- *         required: true
- *         schema:
- *           type: integer
- */
-router.get("/salary/statistics", auth("Admin"), getSalaryStatistics);
+// (Remove everything from here to the end of file)
 
 module.exports = router;
