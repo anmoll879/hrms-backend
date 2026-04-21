@@ -2,6 +2,57 @@
  * Salary Calculation Utilities
  */
 
+// Month name to number mapping
+const monthNames = {
+  "january": 1,
+  "february": 2,
+  "march": 3,
+  "april": 4,
+  "may": 5,
+  "june": 6,
+  "july": 7,
+  "august": 8,
+  "september": 9,
+  "october": 10,
+  "november": 11,
+  "december": 12,
+  "jan": 1,
+  "feb": 2,
+  "mar": 3,
+  "apr": 4,
+  "jun": 6,
+  "jul": 7,
+  "aug": 8,
+  "sep": 9,
+  "oct": 10,
+  "nov": 11,
+  "dec": 12,
+  "1": 1,
+  "2": 2,
+  "3": 3,
+  "4": 4,
+  "5": 5,
+  "6": 6,
+  "7": 7,
+  "8": 8,
+  "9": 9,
+  "10": 10,
+  "11": 11,
+  "12": 12
+};
+
+// Get current year
+const getCurrentYear = () => {
+  return new Date().getFullYear();
+};
+
+// Convert month name to number
+const getMonthNumber = (monthName) => {
+  if (!monthName) return null;
+  const lowerName = monthName.toString().toLowerCase().trim();
+  return monthNames[lowerName] || null;
+};
+
 // PF Calculation (12% of Basic + DA)
 const calculatePF = (basic, da = 0) => {
   const pfBase = basic + da;
@@ -35,6 +86,7 @@ const calculateLateDeduction = (lateDays, dailyRate) => {
 
 // Calculate Daily Rate from Monthly Salary
 const calculateDailyRate = (monthlySalary, workingDaysInMonth) => {
+  if (workingDaysInMonth <= 0) return monthlySalary / 30; // Fallback to 30 days
   return monthlySalary / workingDaysInMonth;
 };
 
@@ -53,8 +105,8 @@ const getWorkingDaysInMonth = (year, month) => {
   let workingDays = 0;
   while (date.getMonth() === month) {
     const day = date.getDay();
-    // Exclude Sundays (0) and Saturdays (6) if weekend
-    if (day !== 0 && day !== 6) {
+    // Exclude Sundays (0) only, Saturdays are working days
+    if (day !== 0) {
       workingDays++;
     }
     date.setDate(date.getDate() + 1);
@@ -71,4 +123,6 @@ module.exports = {
   calculateDailyRate,
   calculateBonus,
   getWorkingDaysInMonth,
+  getMonthNumber,
+  getCurrentYear,
 };

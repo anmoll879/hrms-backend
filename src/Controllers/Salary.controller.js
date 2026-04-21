@@ -11,6 +11,8 @@ const {
   calculateDailyRate,
   calculateBonus,
   getWorkingDaysInMonth,
+  getMonthNumber,
+  getCurrentYear,
 } = require("../Utils/salaryCalculator");
 
 // Generate Salary Slip for an Employee
@@ -19,17 +21,32 @@ const generateSalarySlip = async (req, res) => {
     const { employeeId, month, year } = req.body;
     const adminId = req.user.id;
 
-    // Validate input
-    if (!employeeId || !month || !year) {
+    // ✅ Validate employeeId
+    if (!employeeId) {
       return res.status(400).json({
         success: false,
-        message: "employeeId, month, and year are required",
+        message: "employeeId is required",
       });
     }
 
-    const monthStr = `${year}-${String(month).padStart(2, "0")}`;
+    // ✅ Convert month name to number (e.g., "January" -> 1)
+    let monthNumber = month;
+    if (typeof month === "string" && isNaN(month)) {
+      monthNumber = getMonthNumber(month);
+      if (!monthNumber) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid month name. Use valid month names like January, February, etc.",
+        });
+      }
+    }
 
-    // Check if salary slip already exists
+    // ✅ Use current year if not provided
+    const currentYear = year || getCurrentYear();
+
+    const monthStr = `${currentYear}-${String(monthNumber).padStart(2, "0")}`;
+
+    // ✅ Check if salary slip already exists
     const existingSlip = await SalarySlip.findOne({
       employeeId,
       month: monthStr,
@@ -43,10 +60,11 @@ const generateSalarySlip = async (req, res) => {
       });
     }
 
-    // Get employee details
+    // ✅ Get complete employee details with populated fields
     const employee = await User.findById(employeeId)
       .populate("jobDetails")
-      .populate("department", "name");
+      .populate("personalDetails")
+      .populate("department", "name code description");
 
     if (!employee) {
       return res.status(404).json({
@@ -59,13 +77,13 @@ const generateSalarySlip = async (req, res) => {
     if (!jobDetails || !jobDetails.salary) {
       return res.status(400).json({
         success: false,
-        message: "Employee salary details not found",
+        message: "Employee salary details not found. Please update employee's salary information first.",
       });
     }
 
-    // Get attendance for the month
+    // ✅ Get attendance for the month
     const startDate = `${monthStr}-01`;
-    const lastDay = new Date(year, month, 0).getDate();
+    const lastDay = new Date(currentYear, monthNumber, 0).getDate();
     const endDate = `${monthStr}-${lastDay}`;
 
     const attendanceRecords = await Attendance.find({
@@ -73,8 +91,8 @@ const generateSalarySlip = async (req, res) => {
       date: { $gte: startDate, $lte: endDate },
     });
 
-    // Calculate attendance summary
-    const totalWorkingDays = getWorkingDaysInMonth(year, month - 1);
+    // ✅ Calculate attendance summary
+    const totalWorkingDays = getWorkingDaysInMonth(currentYear, monthNumber - 1);
     const presentDays = attendanceRecords.filter(
       (r) => r.status === "Present"
     ).length;
@@ -94,27 +112,27 @@ const generateSalarySlip = async (req, res) => {
       0
     );
 
-    // Calculate daily rate
+    // ✅ Calculate daily rate
     const monthlyCTC = jobDetails.salary.totalCTC || 0;
     const dailyRate = calculateDailyRate(monthlyCTC, totalWorkingDays);
 
-    // Calculate earnings
+    // ✅ Calculate earnings
     const basic = jobDetails.salary.basic || monthlyCTC * 0.4;
     const hra = jobDetails.salary.hra || monthlyCTC * 0.2;
     const allowances = jobDetails.salary.allowances || monthlyCTC * 0.1;
 
-    // Calculate overtime pay
+    // ✅ Calculate overtime pay
     const hourlyRate = dailyRate / 8;
     const overtimePay = calculateOvertimePay(totalOvertimeHours, hourlyRate);
 
-    // Calculate bonus (if applicable)
+    // ✅ Calculate bonus (if applicable)
     const joiningDate = new Date(jobDetails.joiningDate);
     const monthsInCompany = Math.floor(
       (new Date() - joiningDate) / (1000 * 60 * 60 * 24 * 30)
     );
     const bonus = calculateBonus(monthlyCTC, monthsInCompany);
 
-    // Calculate deductions
+    // ✅ Calculate deductions
     const absentDeduction = calculateAbsentDeduction(absentDays, dailyRate);
     const lateDeduction = calculateLateDeduction(lateDays, dailyRate);
     const providentFund = calculatePF(basic);
@@ -125,7 +143,7 @@ const generateSalarySlip = async (req, res) => {
       providentFund + professionalTax + absentDeduction + lateDeduction;
     const netSalary = grossEarnings - totalDeductions;
 
-    // Create salary slip
+    // ✅ Create salary slip
     const salarySlip = new SalarySlip({
       employeeId,
       month: monthStr,
@@ -168,10 +186,25 @@ const generateSalarySlip = async (req, res) => {
 
     await salarySlip.save();
 
+    // ✅ Return complete response with employee details
     return res.status(201).json({
       success: true,
       message: "Salary slip generated successfully",
-      data: salarySlip,
+      data: {
+        salarySlip,
+        employee: {
+          _id: employee._id,
+          name: employee.name,
+          email: employee.email,
+          phone: employee.phone,
+          employeeId: employee.employeeId,
+          role: employee.role,
+          designation: jobDetails.designation,
+          joiningDate: jobDetails.joiningDate,
+          department: employee.department,
+          personalDetails: employee.personalDetails,
+        },
+      },
     });
   } catch (error) {
     console.error("Generate Salary Slip Error:", error);
@@ -183,7 +216,7 @@ const generateSalarySlip = async (req, res) => {
   }
 };
 
-// Get Salary Slips for an Employee
+// Get Salary Slips for an Employee (Admin/Manager)
 const getEmployeeSalarySlips = async (req, res) => {
   try {
     const { employeeId } = req.params;
@@ -264,7 +297,7 @@ const getSalarySlipById = async (req, res) => {
     const { id } = req.params;
 
     const slip = await SalarySlip.findById(id)
-      .populate("employeeId", "name email employeeId")
+      .populate("employeeId", "name email employeeId jobDetails personalDetails department")
       .populate("generatedBy", "name email");
 
     if (!slip) {
@@ -275,7 +308,7 @@ const getSalarySlipById = async (req, res) => {
     }
 
     // Check authorization
-    if (req.user.role !== "Admin" && slip.employeeId._id.toString() !== req.user.id) {
+    if (req.user.role !== "Admin" && req.user.role !== "Manager" && slip.employeeId._id.toString() !== req.user.id) {
       return res.status(403).json({
         success: false,
         message: "Unauthorized to view this salary slip",
@@ -338,14 +371,29 @@ const generateBulkSalarySlips = async (req, res) => {
     const { month, year, departmentId } = req.body;
     const adminId = req.user.id;
 
-    if (!month || !year) {
+    if (!month) {
       return res.status(400).json({
         success: false,
-        message: "month and year are required",
+        message: "month is required",
       });
     }
 
-    const monthStr = `${year}-${String(month).padStart(2, "0")}`;
+    // ✅ Convert month name to number
+    let monthNumber = month;
+    if (typeof month === "string" && isNaN(month)) {
+      monthNumber = getMonthNumber(month);
+      if (!monthNumber) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid month name. Use valid month names like January, February, etc.",
+        });
+      }
+    }
+
+    // ✅ Use current year if not provided
+    const currentYear = year || getCurrentYear();
+
+    const monthStr = `${currentYear}-${String(monthNumber).padStart(2, "0")}`;
 
     // Get employees
     const query = { role: { $in: ["Employee", "Manager"] } };
@@ -389,7 +437,7 @@ const generateBulkSalarySlips = async (req, res) => {
 
         // Calculate attendance
         const startDate = `${monthStr}-01`;
-        const lastDay = new Date(year, month, 0).getDate();
+        const lastDay = new Date(currentYear, monthNumber, 0).getDate();
         const endDate = `${monthStr}-${lastDay}`;
 
         const attendanceRecords = await Attendance.find({
@@ -397,7 +445,7 @@ const generateBulkSalarySlips = async (req, res) => {
           date: { $gte: startDate, $lte: endDate },
         });
 
-        const totalWorkingDays = getWorkingDaysInMonth(year, month - 1);
+        const totalWorkingDays = getWorkingDaysInMonth(currentYear, monthNumber - 1);
         const presentDays = attendanceRecords.filter(
           (r) => r.status === "Present"
         ).length;
@@ -562,7 +610,7 @@ const downloadSalarySlipPDF = async (req, res) => {
     const { id } = req.params;
 
     const slip = await SalarySlip.findById(id)
-      .populate("employeeId", "name employeeId jobDetails department");
+      .populate("employeeId", "name employeeId jobDetails department personalDetails");
 
     if (!slip) {
       return res.status(404).json({
@@ -572,7 +620,7 @@ const downloadSalarySlipPDF = async (req, res) => {
     }
 
     // Check authorization
-    if (req.user.role !== "Admin" && slip.employeeId._id.toString() !== req.user.id) {
+    if (req.user.role !== "Admin" && req.user.role !== "Manager" && slip.employeeId._id.toString() !== req.user.id) {
       return res.status(403).json({
         success: false,
         message: "Unauthorized to download this salary slip",

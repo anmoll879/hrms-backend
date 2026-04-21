@@ -1,3 +1,4 @@
+//src/Controllers/Admin.controller.js
 const Attendance = require("../Models/Attendance.model");
 const Department = require("../Models/Department.model");
 const { User } = require("../Models/User.model");
@@ -1381,6 +1382,118 @@ const deleteBug = async (req, res) => {
 };
 
 
+// ✅ Get Complete Employee Details by ID
+const getEmployeeById = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user?.id;
+    const user = await User.findById(userId);
+    
+    // ✅ Admin OR Manager both can access
+    if (!user || (user.role !== "Admin" && user.role !== "Manager")) {
+      return res.status(403).json({ 
+        success: false, 
+        message: "Only Admins and Managers can access employee details" 
+      });
+    }
+
+    // ✅ Fetch complete employee details
+    const employee = await User.findById(id)
+      .populate("personalDetails")
+      .populate("jobDetails")
+      .populate("department", "name code description");
+
+    if (!employee) {
+      return res.status(404).json({
+        success: false,
+        message: "Employee not found",
+      });
+    }
+
+    // ✅ Get current month attendance summary (optional)
+    const today = new Date();
+    const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+    const startDate = `${currentMonth}-01`;
+    const endDate = `${currentMonth}-${new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate()}`;
+
+    const attendanceRecords = await Attendance.find({
+      employeeId: id,
+      date: { $gte: startDate, $lte: endDate },
+    });
+
+    const currentMonthAttendance = {
+      present: attendanceRecords.filter(r => r.status === "Present").length,
+      absent: attendanceRecords.filter(r => r.status === "Absent").length,
+      late: attendanceRecords.filter(r => r.isLate === true).length,
+      halfDay: attendanceRecords.filter(r => r.status === "Half-Day").length,
+      totalHours: attendanceRecords.reduce((sum, r) => sum + (r.totalHours || 0), 0),
+    };
+
+    // ✅ Prepare response data
+    const employeeData = {
+      _id: employee._id,
+      name: employee.name,
+      email: employee.email,
+      phone: employee.phone,
+      role: employee.role,
+      employeeId: employee.employeeId,
+      status: employee.status,
+      createdAt: employee.createdAt,
+      updatedAt: employee.updatedAt,
+      
+      // Department Details
+      department: employee.department,
+      
+      // Personal Details
+      personalDetails: employee.personalDetails,
+      
+      // Job Details with Salary
+      jobDetails: {
+        _id: employee.jobDetails?._id,
+        designation: employee.jobDetails?.designation,
+        joiningDate: employee.jobDetails?.joiningDate,
+        employmentType: employee.jobDetails?.employmentType,
+        shiftTiming: employee.jobDetails?.shiftTiming,
+        weeklyOff: employee.jobDetails?.weeklyOff,
+        probationPeriodMonths: employee.jobDetails?.probationPeriodMonths,
+        manager: employee.jobDetails?.manager,
+        salary: {
+          basic: employee.jobDetails?.salary?.basic || 0,
+          hra: employee.jobDetails?.salary?.hra || 0,
+          allowances: employee.jobDetails?.salary?.allowances || 0,
+          totalCTC: employee.jobDetails?.salary?.totalCTC || 0,
+        }
+      },
+      
+      // Current Month Attendance Summary
+      currentMonthAttendance,
+      
+      // Calculate Daily Rate (for salary generation reference)
+      dailyRate: employee.jobDetails?.salary?.totalCTC ? 
+        Math.round(employee.jobDetails.salary.totalCTC / 30) : 0,
+      
+      // Hourly Rate (for overtime calculation)
+      hourlyRate: employee.jobDetails?.salary?.totalCTC ? 
+        Math.round((employee.jobDetails.salary.totalCTC / 30) / 8) : 0,
+    };
+
+    return res.status(200).json({
+      success: true,
+      message: "Employee details fetched successfully",
+      data: employeeData,
+    });
+
+  } catch (error) {
+    console.error("Error fetching employee by ID:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Server error",
+      error: error.message,
+    });
+  }
+};
+
+
 module.exports = {
   getTodayAttendanceAnalytics,
   getAllAttendance,
@@ -1426,5 +1539,6 @@ module.exports = {
   updateBug,
   addCommentToBug,
   deleteBug,
+  getEmployeeById
 
 };

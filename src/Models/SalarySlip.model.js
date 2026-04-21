@@ -1,3 +1,4 @@
+//src/Models/SalarySlip.model.js
 const mongoose = require("mongoose");
 
 const SalarySlipSchema = new mongoose.Schema(

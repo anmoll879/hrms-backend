@@ -21,6 +21,7 @@ const router = express.Router();
 // | 5 | /:id/download | GET | ✅ | ✅ | ✅* |
 // 
 // *Employee sirf apni salary slip dekh/download kar sakta hai
+
 // ==================== APIs for ADMIN & MANAGER (HR) ONLY ====================
 
 /**
@@ -31,10 +32,19 @@ const router = express.Router();
  *     description: |
  *       **Allowed Roles:** `Admin`, `Manager`
  *       
- *       **Access Control:**
- *       - ✅ Admin: Can generate for any employee
- *       - ✅ Manager: Can generate for any employee
- *       - ❌ Employee: NOT allowed
+ *       **Request Format:**
+ *       - employeeId: Employee ID (required)
+ *       - month: Month name or number (e.g., "January", "Jan", "1", 1)
+ *       - year: Year (optional, defaults to current year)
+ *       
+ *       **Example Request:**
+ *       ```json
+ *       {
+ *         "employeeId": "67f8a1b2c3d4e5f6a7b8c9d0",
+ *         "month": "January",
+ *         "year": 2026
+ *       }
+ *       ```
  *     tags: [Salary]
  *     security:
  *       - bearerAuth: []
@@ -47,26 +57,29 @@ const router = express.Router();
  *             required:
  *               - employeeId
  *               - month
- *               - year
  *             properties:
  *               employeeId:
  *                 type: string
- *                 description: Employee ID
+ *                 description: Employee ID (required)
  *               month:
- *                 type: integer
- *                 minimum: 1
- *                 maximum: 12
- *                 description: Month (1-12)
+ *                 type: string
+ *                 description: Month name or number (e.g., "January", "Jan", "1", 1)
+ *                 example: "January"
  *               year:
  *                 type: integer
- *                 description: Year (e.g., 2024)
+ *                 description: Year (optional, defaults to current year)
+ *                 example: 2026
  *     responses:
  *       201:
  *         description: Salary slip generated successfully
+ *       400:
+ *         description: Invalid input
  *       401:
  *         description: Unauthorized - No token provided
  *       403:
  *         description: Forbidden - Employee cannot access this API
+ *       404:
+ *         description: Employee not found
  */
 router.post("/generate", auth("Admin", "Manager"), generateSalarySlip);
 
@@ -78,14 +91,10 @@ router.post("/generate", auth("Admin", "Manager"), generateSalarySlip);
  *     description: |
  *       **Allowed Roles:** `Admin`, `Manager`
  *       
- *       **Access Control:**
- *       - ✅ Admin: Can generate for all employees
- *       - ✅ Manager: Can generate for all employees
- *       - ❌ Employee: NOT allowed
- *       
- *       **Features:**
- *       - Generate for all employees at once
- *       - Optional: Filter by department
+ *       **Request Format:**
+ *       - month: Month name or number (e.g., "January", "1")
+ *       - year: Year (optional, defaults to current year)
+ *       - departmentId: Optional - Generate only for specific department
  *     tags: [Salary]
  *     security:
  *       - bearerAuth: []
@@ -97,24 +106,20 @@ router.post("/generate", auth("Admin", "Manager"), generateSalarySlip);
  *             type: object
  *             required:
  *               - month
- *               - year
  *             properties:
  *               month:
- *                 type: integer
- *                 description: Month (1-12)
+ *                 type: string
+ *                 description: Month name or number (e.g., "January", "1")
+ *                 example: "January"
  *               year:
  *                 type: integer
- *                 description: Year (e.g., 2024)
+ *                 description: Year (optional, defaults to current year)
  *               departmentId:
  *                 type: string
  *                 description: Optional - Generate only for specific department
  *     responses:
  *       201:
  *         description: Bulk salary generation completed
- *       401:
- *         description: Unauthorized - No token provided
- *       403:
- *         description: Forbidden - Employee cannot access this API
  */
 router.post("/bulk-generate", auth("Admin", "Manager"), generateBulkSalarySlips);
 
@@ -127,13 +132,7 @@ router.post("/bulk-generate", auth("Admin", "Manager"), generateBulkSalarySlips)
  *     summary: Get my salary slips (View own salary slips)
  *     description: |
  *       **Allowed Roles:** `Admin`, `Manager`, `Employee`
- *       
- *       **Access Control:**
- *       - ✅ Admin: Can view own salary slips
- *       - ✅ Manager: Can view own salary slips
- *       - ✅ Employee: Can view own salary slips
- *       
- *       **Note:** Each user can only see their OWN salary slips
+ *       Each user can only see their OWN salary slips
  *     tags: [Salary]
  *     security:
  *       - bearerAuth: []
@@ -156,8 +155,6 @@ router.post("/bulk-generate", auth("Admin", "Manager"), generateBulkSalarySlips)
  *     responses:
  *       200:
  *         description: My salary slips retrieved
- *       401:
- *         description: Unauthorized - No token provided
  */
 router.get("/my-slips", auth("Employee", "Admin", "Manager"), getMySalarySlips);
 
@@ -168,13 +165,8 @@ router.get("/my-slips", auth("Employee", "Admin", "Manager"), getMySalarySlips);
  *     summary: Get salary slip by ID
  *     description: |
  *       **Allowed Roles:** `Admin`, `Manager`, `Employee`
- *       
- *       **Access Control:**
- *       - ✅ Admin: Can view ANY employee's salary slip
- *       - ✅ Manager: Can view ANY employee's salary slip
- *       - ✅ Employee: Can view ONLY their OWN salary slip
- *       
- *       **Security:** Employee will receive 403 error if trying to access another employee's slip
+ *       - Admin/Manager: Can view ANY employee's salary slip
+ *       - Employee: Can view ONLY their OWN salary slip
  *     tags: [Salary]
  *     security:
  *       - bearerAuth: []
@@ -184,12 +176,9 @@ router.get("/my-slips", auth("Employee", "Admin", "Manager"), getMySalarySlips);
  *         required: true
  *         schema:
  *           type: string
- *         description: Salary slip ID
  *     responses:
  *       200:
  *         description: Salary slip details
- *       401:
- *         description: Unauthorized - No token provided
  *       403:
  *         description: Forbidden - Cannot access other's salary slip
  *       404:
@@ -204,13 +193,8 @@ router.get("/:id", auth("Employee", "Admin", "Manager"), getSalarySlipById);
  *     summary: Download salary slip PDF
  *     description: |
  *       **Allowed Roles:** `Admin`, `Manager`, `Employee`
- *       
- *       **Access Control:**
- *       - ✅ Admin: Can download ANY employee's salary slip PDF
- *       - ✅ Manager: Can download ANY employee's salary slip PDF
- *       - ✅ Employee: Can download ONLY their OWN salary slip PDF
- *       
- *       **Security:** Employee will receive 403 error if trying to download another employee's slip
+ *       - Admin/Manager: Can download ANY employee's salary slip PDF
+ *       - Employee: Can download ONLY their OWN salary slip PDF
  *     tags: [Salary]
  *     security:
  *       - bearerAuth: []
@@ -220,7 +204,6 @@ router.get("/:id", auth("Employee", "Admin", "Manager"), getSalarySlipById);
  *         required: true
  *         schema:
  *           type: string
- *         description: Salary slip ID
  *     responses:
  *       200:
  *         description: PDF file download
@@ -229,8 +212,6 @@ router.get("/:id", auth("Employee", "Admin", "Manager"), getSalarySlipById);
  *             schema:
  *               type: string
  *               format: binary
- *       401:
- *         description: Unauthorized - No token provided
  *       403:
  *         description: Forbidden - Cannot download other's salary slip
  *       404:

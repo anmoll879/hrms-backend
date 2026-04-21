@@ -1,3 +1,4 @@
+//src/Controllers/Authentication.controller.js
 const { User, PersonalDetails, JobDetails } = require("../Models/User.model");
 const Department = require("../Models/Department.model");
 const bcrypt = require("bcrypt");

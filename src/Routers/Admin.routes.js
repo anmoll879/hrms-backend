@@ -20,6 +20,7 @@ const {
     getAllEmployees,
     getAllEmployeesAttendance,
     getEmployeeMonthlyAttendance,
+    getEmployeeById,  // ✅ ADDED
 
     // Announcement Controllers
     createAnnouncement,
@@ -379,6 +380,78 @@ router.get("/departments/with-employee-count", auth("Admin", "Manager"), getDepa
  *         description: Employees fetched
  */
 router.get("/employees/get-all", auth("Admin", "Manager"), getAllEmployees);
+
+/**
+ * @swagger
+ * /crm/v1/api/admin/employees/get-by-id/{id}:
+ *   get:
+ *     summary: Get complete employee details by ID
+ *     description: |
+ *       **Allowed Roles:** `Admin`, `Manager`
+ *       
+ *       Returns complete employee details including:
+ *       - Personal Details
+ *       - Job Details with Salary
+ *       - Department Information
+ *       - Current Month Attendance Summary
+ *       - Daily Rate & Hourly Rate for salary calculation
+ *     tags: [Admin]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Employee ID
+ *     responses:
+ *       200:
+ *         description: Employee details fetched successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 message:
+ *                   type: string
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     _id:
+ *                       type: string
+ *                     name:
+ *                       type: string
+ *                     email:
+ *                       type: string
+ *                     phone:
+ *                       type: string
+ *                     role:
+ *                       type: string
+ *                     employeeId:
+ *                       type: string
+ *                     status:
+ *                       type: string
+ *                     department:
+ *                       type: object
+ *                     personalDetails:
+ *                       type: object
+ *                     jobDetails:
+ *                       type: object
+ *                     currentMonthAttendance:
+ *                       type: object
+ *                     dailyRate:
+ *                       type: number
+ *                     hourlyRate:
+ *                       type: number
+ *       403:
+ *         description: Forbidden - Only Admins and Managers can access
+ *       404:
+ *         description: Employee not found
+ */
+router.get("/employees/get-by-id/:id", auth("Admin", "Manager"), getEmployeeById);
 
 /**
  * @swagger

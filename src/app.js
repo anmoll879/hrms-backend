@@ -17,7 +17,6 @@ const allowedOrigins = [
     "http://localhost:5173",
     "http://localhost:3000",
     "http://localhost:8080",
-    "https://hrms-jkh5.onrender.com",
     "https://hrms-5zif.onrender.com"  // Add your frontend URL
 ];
 
