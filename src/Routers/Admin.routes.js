@@ -55,16 +55,10 @@ const {
     deleteBug,
 } = require("../Controllers/Admin.controller");
 
-// ❌ DELETE THESE LINES - Salary Controllers (No longer needed here)
-// const {
-//     generateSalarySlip,
-//     generateBulkSalarySlips,
-//     getSalaryStatistics,
-// } = require("../Controllers/Salary.controller");
-
 const router = express.Router();
 
 // ==================== ATTENDANCE ROUTES ====================
+// ✅ Updated: Admin and Manager both can access
 
 /**
  * @swagger
@@ -99,7 +93,7 @@ const router = express.Router();
  *       403:
  *         description: Admin access required
  */
-router.get("/attendance/today-analytics", auth("Admin"), getTodayAttendanceAnalytics);
+router.get("/attendance/today-analytics", auth("Admin", "Manager"), getTodayAttendanceAnalytics);
 
 /**
  * @swagger
@@ -138,7 +132,7 @@ router.get("/attendance/today-analytics", auth("Admin"), getTodayAttendanceAnaly
  *                   items:
  *                     $ref: '#/components/schemas/Attendance'
  */
-router.get("/attendance/all", auth("Admin"), getAllAttendance);
+router.get("/attendance/all", auth("Admin", "Manager"), getAllAttendance);
 
 /**
  * @swagger
@@ -159,7 +153,7 @@ router.get("/attendance/all", auth("Admin"), getAllAttendance);
  *       200:
  *         description: Filtered attendance records
  */
-router.post("/attendance/filter", auth("Admin"), filterAttendance);
+router.post("/attendance/filter", auth("Admin", "Manager"), filterAttendance);
 
 /**
  * @swagger
@@ -189,7 +183,7 @@ router.post("/attendance/filter", auth("Admin"), filterAttendance);
  *       200:
  *         description: Monthly attendance retrieved
  */
-router.post("/attendance/monthly", auth("Admin"), getMonthlyAttendance);
+router.post("/attendance/monthly", auth("Admin", "Manager"), getMonthlyAttendance);
 
 // ==================== DEPARTMENT ROUTES ====================
 
@@ -240,7 +234,7 @@ router.post("/departments/create", auth("Admin"), createDepartment);
  *                   items:
  *                     $ref: '#/components/schemas/Department'
  */
-router.get("/departments/get", auth("Admin"), getDepartments);
+router.get("/departments/get", auth("Admin", "Manager"), getDepartments);
 
 /**
  * @swagger
@@ -263,7 +257,7 @@ router.get("/departments/get", auth("Admin"), getDepartments);
  *       404:
  *         description: Department not found
  */
-router.get("/departments/get-by-id/:id", auth("Admin"), getDepartmentById);
+router.get("/departments/get-by-id/:id", auth("Admin", "Manager"), getDepartmentById);
 
 /**
  * @swagger
@@ -358,9 +352,10 @@ router.get("/departments/:departmentId/employees", auth("Admin", "Manager"), get
  *       200:
  *         description: Departments with counts
  */
-router.get("/departments/with-employee-count", auth("Admin"), getDepartmentsWithEmployeeCount);
+router.get("/departments/with-employee-count", auth("Admin", "Manager"), getDepartmentsWithEmployeeCount);
 
 // ==================== EMPLOYEE ROUTES ====================
+// ✅ Updated: Admin and Manager both can access
 
 /**
  * @swagger
@@ -383,7 +378,7 @@ router.get("/departments/with-employee-count", auth("Admin"), getDepartmentsWith
  *       200:
  *         description: Employees fetched
  */
-router.get("/employees/get-all", auth("Admin"), getAllEmployees);
+router.get("/employees/get-all", auth("Admin", "Manager"), getAllEmployees);
 
 /**
  * @swagger
@@ -412,7 +407,7 @@ router.get("/employees/get-all", auth("Admin"), getAllEmployees);
  *       200:
  *         description: Attendance records
  */
-router.get("/employees/attendance", auth("Admin"), getAllEmployeesAttendance);
+router.get("/employees/attendance", auth("Admin", "Manager"), getAllEmployeesAttendance);
 
 /**
  * @swagger
@@ -442,7 +437,7 @@ router.get("/employees/attendance", auth("Admin"), getAllEmployeesAttendance);
  *       200:
  *         description: Monthly attendance
  */
-router.get("/employees/monthly-attendance/:employeeId", auth("Admin"), getEmployeeMonthlyAttendance);
+router.get("/employees/monthly-attendance/:employeeId", auth("Admin", "Manager"), getEmployeeMonthlyAttendance);
 
 /**
  * @swagger
@@ -457,7 +452,7 @@ router.get("/employees/monthly-attendance/:employeeId", auth("Admin"), getEmploy
  *       200:
  *         description: Employee statistics
  */
-router.get("/employees/stats", auth("Admin"), getEmployeeStats);
+router.get("/employees/stats", auth("Admin", "Manager"), getEmployeeStats);
 
 // ==================== ANNOUNCEMENT ROUTES ====================
 
@@ -531,7 +526,7 @@ router.post("/clients/create", auth("Admin"), createClient);
  *                   items:
  *                     $ref: '#/components/schemas/Client'
  */
-router.get("/clients/get-all", auth("Admin"), getAllClients);
+router.get("/clients/get-all", auth("Admin", "Manager"), getAllClients);
 
 /**
  * @swagger
@@ -553,7 +548,7 @@ router.get("/clients/get-all", auth("Admin"), getAllClients);
  *       404:
  *         description: Client not found
  */
-router.get("/clients/get-by-id/:id", auth("Admin"), getClientById);
+router.get("/clients/get-by-id/:id", auth("Admin", "Manager"), getClientById);
 
 /**
  * @swagger
@@ -662,7 +657,7 @@ router.post("/projects/create", auth("Admin"), createProject);
  *       200:
  *         description: Projects retrieved
  */
-router.get("/projects/get-all", auth("Admin"), getAllProjects);
+router.get("/projects/get-all", auth("Admin", "Manager"), getAllProjects);
 
 /**
  * @swagger
@@ -684,7 +679,7 @@ router.get("/projects/get-all", auth("Admin"), getAllProjects);
  *       404:
  *         description: Project not found
  */
-router.get("/projects/get-by-id/:id", auth("Admin"), getProjectById);
+router.get("/projects/get-by-id/:id", auth("Admin", "Manager"), getProjectById);
 
 /**
  * @swagger
@@ -740,7 +735,7 @@ router.patch("/projects/update/:id", auth("Admin"), updateProject);
  *       200:
  *         description: Comment added
  */
-router.post("/projects/add-comment/:id", auth("Admin"), addCommentToProject);
+router.post("/projects/add-comment/:id", auth("Admin", "Manager"), addCommentToProject);
 
 /**
  * @swagger
@@ -810,7 +805,7 @@ router.post("/projects/:id/modules/create", auth("Admin"), createModule);
  *       200:
  *         description: Modules retrieved
  */
-router.get("/projects/modules/by-project/:projectId", auth("Admin"), getModulesByProject);
+router.get("/projects/modules/by-project/:projectId", auth("Admin", "Manager"), getModulesByProject);
 
 /**
  * @swagger
@@ -908,7 +903,7 @@ router.post("/projects/:projectId/modules/:moduleId/bugs/create", auth("Admin"),
  *       200:
  *         description: Bug details
  */
-router.get("/projects/modules/bugs/get-by-id/:id", auth("Admin"), getBugById);
+router.get("/projects/modules/bugs/get-by-id/:id", auth("Admin", "Manager"), getBugById);
 
 /**
  * @swagger
@@ -928,7 +923,7 @@ router.get("/projects/modules/bugs/get-by-id/:id", auth("Admin"), getBugById);
  *       200:
  *         description: Bugs retrieved
  */
-router.get("/projects/modules/bugs/by-module/:moduleId", auth("Admin"), getBugsByModule);
+router.get("/projects/modules/bugs/by-module/:moduleId", auth("Admin", "Manager"), getBugsByModule);
 
 /**
  * @swagger
@@ -984,7 +979,7 @@ router.patch("/projects/modules/bugs/update/:id", auth("Admin"), updateBug);
  *       200:
  *         description: Comment added
  */
-router.post("/projects/modules/bugs/add-comment/:id", auth("Admin"), addCommentToBug);
+router.post("/projects/modules/bugs/add-comment/:id", auth("Admin", "Manager"), addCommentToBug);
 
 /**
  * @swagger
@@ -1005,9 +1000,5 @@ router.post("/projects/modules/bugs/add-comment/:id", auth("Admin"), addCommentT
  *         description: Bug deleted
  */
 router.delete("/projects/modules/bugs/delete/:id", auth("Admin"), deleteBug);
-
-// ❌ DELETE THE ENTIRE SALARY ROUTES SECTION BELOW
-// ==================== SALARY ROUTES (Admin shortcut) ====================
-// (Remove everything from here to the end of file)
 
 module.exports = router;
