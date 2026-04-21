@@ -1,6 +1,6 @@
 const express = require("express");
 const cors = require("cors");
-const cookieParser = require("cookie-parser");  // ✅ ADD THIS
+const cookieParser = require("cookie-parser");
 const swaggerUi = require("swagger-ui-express");
 const specs = require("./swagger");
 const AuthenticationRoutes = require("./Routers/Authentication.routes");
@@ -18,9 +18,10 @@ const allowedOrigins = [
     "http://localhost:3000",
     "http://localhost:8080",
     "https://hrms-jkh5.onrender.com",
-    "https://your-frontend-url.com"  // Add your actual frontend URL
+    "https://hrms-5zif.onrender.com"  // Add your frontend URL
 ];
 
+// ✅ FIXED: CORS middleware without app.options('*')
 app.use(cors({
     origin: function(origin, callback) {
         // Allow requests with no origin (like mobile apps or curl)
@@ -38,12 +39,10 @@ app.use(cors({
     allowedHeaders: ['Content-Type', 'Authorization', 'x-cron-secret', 'Cookie']
 }));
 
-// Enable preflight requests
-app.options('*', cors());
+// ✅ Remove this line - it's causing the error
+// app.options('*', cors());
 
-// ✅ Add cookie parser middleware
 app.use(cookieParser());
-
 app.use(express.json());
 
 // Swagger Documentation
