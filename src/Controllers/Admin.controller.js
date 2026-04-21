@@ -1,4 +1,3 @@
-//src/Controllers/Admin.controller.js
 const Attendance = require("../Models/Attendance.model");
 const Department = require("../Models/Department.model");
 const { User } = require("../Models/User.model");
@@ -361,21 +360,23 @@ const getDepartmentsWithEmployeeCount = async (req, res) => {
 };
 
 
+// ✅ UPDATED: Admin and Manager both can access
 const getAllEmployees = async (req, res) => {
   try {
-    const adminId = req.user?.id;
+    const userId = req.user?.id;
+    const user = await User.findById(userId);
+    
+    // ✅ Admin OR Manager both can access
+    if (!user || (user.role !== "Admin" && user.role !== "Manager")) {
+      return res.status(403).json({ message: "Only Admins and Managers can access all employees" });
+    }
+    
     let { page = 1, limit = 10 } = req.query;
 
     page = parseInt(page);
     limit = parseInt(limit);
 
     const skip = (page - 1) * limit;
-
-    const admin = await User.findById(adminId);
-
-    if (!admin || admin.role !== "Admin") {
-      return res.status(403).json({ message: "Only Admins can access all employees" });
-    }
 
     const employees = await User.find({ $or: [ { role: "Employee" }, { role: "Manager" } ] })
       .populate("personalDetails")
@@ -400,8 +401,17 @@ const getAllEmployees = async (req, res) => {
 };
 
 
+// ✅ UPDATED: Admin and Manager both can access
 const getAllEmployeesAttendance = async (req, res) => {
   try {
+    const userId = req.user?.id;
+    const user = await User.findById(userId);
+    
+    // ✅ Admin OR Manager both can access
+    if (!user || (user.role !== "Admin" && user.role !== "Manager")) {
+      return res.status(403).json({ message: "Only Admins and Managers can access attendance records" });
+    }
+    
     // Pagination
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 10;
@@ -443,8 +453,17 @@ const getAllEmployeesAttendance = async (req, res) => {
 };
 
 
+// ✅ UPDATED: Admin and Manager both can access
 const getEmployeeMonthlyAttendance = async (req, res) => {
   try {
+    const userId = req.user?.id;
+    const user = await User.findById(userId);
+    
+    // ✅ Admin OR Manager both can access
+    if (!user || (user.role !== "Admin" && user.role !== "Manager")) {
+      return res.status(403).json({ message: "Only Admins and Managers can access attendance records" });
+    }
+    
     const employeeId = req.params.employeeId;  // Employee ID from URL
 
     // Pagination
@@ -539,8 +558,17 @@ const createAnnouncement = async (req, res) => {
   }
 };
 
+// ✅ UPDATED: Admin and Manager both can access
 const getEmployeeStats = async (req, res) => {
   try {
+    const userId = req.user?.id;
+    const user = await User.findById(userId);
+    
+    // ✅ Admin OR Manager both can access
+    if (!user || (user.role !== "Admin" && user.role !== "Manager")) {
+      return res.status(403).json({ message: "Only Admins and Managers can access employee statistics" });
+    }
+    
     // Get today's date in "YYYY-MM-DD"
     const today = new Date().toISOString().split("T")[0];
 
@@ -1400,5 +1428,3 @@ module.exports = {
   deleteBug,
 
 };
-
-
