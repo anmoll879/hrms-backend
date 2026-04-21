@@ -1,5 +1,6 @@
 const express = require("express");
 const cors = require("cors");
+const cookieParser = require("cookie-parser");  // ✅ ADD THIS
 const swaggerUi = require("swagger-ui-express");
 const specs = require("./swagger");
 const AuthenticationRoutes = require("./Routers/Authentication.routes");
@@ -12,23 +13,48 @@ const SalaryRoutes = require("./Routers/Salary.routes");
 const app = express();
 
 // ==================== CORS CONFIGURATION ====================
-// Simple CORS - Allow all origins
+const allowedOrigins = [
+    "http://localhost:5173",
+    "http://localhost:3000",
+    "http://localhost:8080",
+    "https://hrms-jkh5.onrender.com",
+    "https://your-frontend-url.com"  // Add your actual frontend URL
+];
+
 app.use(cors({
-  origin: '*',
-  credentials: true,
+    origin: function(origin, callback) {
+        // Allow requests with no origin (like mobile apps or curl)
+        if (!origin) return callback(null, true);
+        
+        if (allowedOrigins.includes(origin)) {
+            callback(null, true);
+        } else {
+            console.log("Blocked CORS origin:", origin);
+            callback(new Error("Not allowed by CORS"));
+        }
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-cron-secret', 'Cookie']
 }));
+
+// Enable preflight requests
+app.options('*', cors());
+
+// ✅ Add cookie parser middleware
+app.use(cookieParser());
 
 app.use(express.json());
 
 // Swagger Documentation
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(specs, {
-  explorer: true,
-  customCss: '.swagger-ui .topbar { display: none }',
-  customSiteTitle: "HRMS API Documentation",
+    explorer: true,
+    customCss: '.swagger-ui .topbar { display: none }',
+    customSiteTitle: "HRMS API Documentation",
 }));
 
 app.get("/", (req, res) => {
-  res.redirect("/api-docs");
+    res.redirect("/api-docs");
 });
 
 // Routes
@@ -41,30 +67,30 @@ app.use("/crm/v1/api/salary", SalaryRoutes);
 
 // Health check endpoint
 app.get("/health", (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "Server is running",
-    timestamp: new Date().toISOString()
-  });
+    res.status(200).json({
+        success: true,
+        message: "Server is running",
+        timestamp: new Date().toISOString()
+    });
 });
 
 // Global error handler
 app.use((err, req, res, next) => {
-  console.error("Error:", err);
-  res.status(err.status || 500).json({
-    success: false,
-    message: err.message || "Internal server error",
-    ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
-  });
+    console.error("Error:", err);
+    res.status(err.status || 500).json({
+        success: false,
+        message: err.message || "Internal server error",
+        ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
+    });
 });
 
 // 404 handler for undefined routes
 app.use((req, res) => {
-  res.status(404).json({
-    success: false,
-    message: "Route not found",
-    path: req.originalUrl
-  });
+    res.status(404).json({
+        success: false,
+        message: "Route not found",
+        path: req.originalUrl
+    });
 });
 
 module.exports = app;

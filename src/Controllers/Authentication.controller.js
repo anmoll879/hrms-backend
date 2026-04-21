@@ -3,7 +3,6 @@ const Department = require("../Models/Department.model");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 
-
 // ---------------- REGISTER CONTROLLER ----------------
 const register = async (req, res) => {
     try {
@@ -19,7 +18,6 @@ const register = async (req, res) => {
             departmentId
         } = req.body;
 
-        // Check existing user
         const existingUser = await User.findOne({ email });
         if (existingUser) {
             return res.status(400).json({ 
@@ -28,7 +26,6 @@ const register = async (req, res) => {
             });
         }
 
-        // Validate Department ID
         let department = null;
         if (departmentId) {
             department = await Department.findById(departmentId);
@@ -40,24 +37,20 @@ const register = async (req, res) => {
             }
         }
 
-        // Hash Password
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        // Save Personal Details if provided
         let personalDetailsId = null;
         if (personalDetails && Object.keys(personalDetails).length > 0) {
             const savedPersonal = await PersonalDetails.create(personalDetails);
             personalDetailsId = savedPersonal._id;
         }
 
-        // Save Job Details if provided
         let jobDetailsId = null;
         if (jobDetails && Object.keys(jobDetails).length > 0) {
             const savedJob = await JobDetails.create(jobDetails);
             jobDetailsId = savedJob._id;
         }
 
-        // Create new user
         const newUser = await User.create({
             name,
             email,
@@ -70,7 +63,6 @@ const register = async (req, res) => {
             jobDetails: jobDetailsId,
         });
 
-        // ✅ Fetch complete user data with populated fields
         const completeUser = await User.findById(newUser._id)
             .populate("personalDetails")
             .populate("jobDetails")
@@ -97,7 +89,6 @@ const register = async (req, res) => {
         
     } catch (error) {
         console.error("Registration Error:", error);
-
         return res.status(500).json({
             success: false,
             message: "Server error",
@@ -105,7 +96,6 @@ const register = async (req, res) => {
         });
     }
 };
-
 
 // ---------------- LOGIN CONTROLLER ----------------
 const login = async (req, res) => {
@@ -147,10 +137,13 @@ const login = async (req, res) => {
         user.refreshToken = refreshToken;
         await user.save();
 
+        // ✅ FIXED: Cookie settings for production
+        const isProduction = process.env.NODE_ENV === "production";
+        
         res.cookie("refreshToken", refreshToken, {
             httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "strict",
+            secure: isProduction,  // true in production, false in development
+            sameSite: isProduction ? "none" : "lax",  // ✅ 'none' for cross-site requests
             path: "/",
             maxAge: 7 * 24 * 60 * 60 * 1000
         });
@@ -184,7 +177,6 @@ const login = async (req, res) => {
     }
 };
 
-
 const refreshAccessToken = async (req, res) => {
     try {
         const token = req.cookies.refreshToken;
@@ -215,15 +207,16 @@ const refreshAccessToken = async (req, res) => {
             { expiresIn: "7d" }
         );
 
-        // Save new refresh token in DB
         user.refreshToken = newRefreshToken;
         await user.save();
 
-        // Set HttpOnly cookie again
+        const isProduction = process.env.NODE_ENV === "production";
+        
         res.cookie("refreshToken", newRefreshToken, {
             httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "strict",
+            secure: isProduction,
+            sameSite: isProduction ? "none" : "lax",
+            path: "/",
         }); 
         
         return res.json({
@@ -239,7 +232,6 @@ const refreshAccessToken = async (req, res) => {
         });
     }
 };
-
 
 module.exports = {
     register,
