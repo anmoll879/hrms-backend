@@ -58,7 +58,7 @@ const {
 const router = express.Router();
 
 // ==================== ATTENDANCE ROUTES ====================
-// ✅ Updated: Admin and Manager both can access
+// ✅ Admin and Manager both can access
 
 /**
  * @swagger
@@ -355,7 +355,7 @@ router.get("/departments/:departmentId/employees", auth("Admin", "Manager"), get
 router.get("/departments/with-employee-count", auth("Admin", "Manager"), getDepartmentsWithEmployeeCount);
 
 // ==================== EMPLOYEE ROUTES ====================
-// ✅ Updated: Admin and Manager both can access
+// ✅ Admin and Manager both can access
 
 /**
  * @swagger
