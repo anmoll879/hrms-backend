@@ -157,10 +157,16 @@ const generateSalarySlip = async (req, res) => {
       providentFund + professionalTax + absentDeduction + lateDeduction;
     const netSalary = grossEarnings - totalDeductions;
 
-    // ✅ Create salary slip
+    // ✅ Generate slip number manually (to avoid pre-save hook issues)
+    const existingCount = await SalarySlip.countDocuments({ month: monthStr });
+    const slipNum = String(existingCount + 1).padStart(4, "0");
+    const slipNumber = `SAL/${currentYear}/${String(monthNumber).padStart(2, "0")}/${slipNum}`;
+
+    // ✅ Create salary slip with manual slipNumber
     const salarySlip = new SalarySlip({
       employeeId,
       month: monthStr,
+      slipNumber,  // ✅ Manually set slipNumber
       earnings: {
         basic,
         hra,
@@ -316,7 +322,6 @@ const getMySalarySlips = async (req, res) => {
 };
 
 // Get Salary Slip by ID
-// ✅ UPDATED: Admin, Manager, and Employee (only their own) can view
 const getSalarySlipById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -332,7 +337,6 @@ const getSalarySlipById = async (req, res) => {
       });
     }
 
-    // ✅ FIXED: Allow Admin, Manager, and Employee (only their own)
     const isAdmin = req.user.role === "Admin";
     const isManager = req.user.role === "Manager";
     const isOwner = slip.employeeId._id.toString() === req.user.id;
@@ -407,7 +411,6 @@ const generateBulkSalarySlips = async (req, res) => {
       });
     }
 
-    // ✅ Convert month name to number
     let monthNumber = month;
     if (typeof month === "string" && isNaN(month)) {
       monthNumber = getMonthNumber(month);
@@ -419,12 +422,9 @@ const generateBulkSalarySlips = async (req, res) => {
       }
     }
 
-    // ✅ Use current year if not provided
     const currentYear = year || getCurrentYear();
-
     const monthStr = `${currentYear}-${String(monthNumber).padStart(2, "0")}`;
 
-    // Get employees
     const query = { role: { $in: ["Employee", "Manager"] } };
     if (departmentId) {
       query.department = departmentId;
@@ -432,14 +432,10 @@ const generateBulkSalarySlips = async (req, res) => {
 
     const employees = await User.find(query).populate("jobDetails department");
 
-    const results = {
-      success: [],
-      failed: [],
-    };
+    const results = { success: [], failed: [] };
 
     for (const employee of employees) {
       try {
-        // Check if already exists
         const existing = await SalarySlip.findOne({
           employeeId: employee._id,
           month: monthStr,
@@ -464,7 +460,6 @@ const generateBulkSalarySlips = async (req, res) => {
           continue;
         }
 
-        // Calculate attendance
         const startDate = `${monthStr}-01`;
         const lastDay = new Date(currentYear, monthNumber, 0).getDate();
         const endDate = `${monthStr}-${lastDay}`;
@@ -475,23 +470,15 @@ const generateBulkSalarySlips = async (req, res) => {
         });
 
         const totalWorkingDays = getWorkingDaysInMonth(currentYear, monthNumber - 1);
-        const presentDays = attendanceRecords.filter(
-          (r) => r.status === "Present"
-        ).length;
-        const absentDays = attendanceRecords.filter(
-          (r) => r.status === "Absent"
-        ).length;
-        const lateDays = attendanceRecords.filter((r) => r.isLate === true).length;
-        const totalOvertimeHours = attendanceRecords.reduce(
-          (sum, r) => sum + (r.totalHours > 8 ? r.totalHours - 8 : 0),
-          0
-        );
+        const presentDays = attendanceRecords.filter(r => r.status === "Present").length;
+        const absentDays = attendanceRecords.filter(r => r.status === "Absent").length;
+        const lateDays = attendanceRecords.filter(r => r.isLate === true).length;
+        const totalOvertimeHours = attendanceRecords.reduce((sum, r) => sum + (r.totalHours > 8 ? r.totalHours - 8 : 0), 0);
 
         const monthlyCTC = jobDetails.salary.totalCTC;
         const dailyRate = calculateDailyRate(monthlyCTC, totalWorkingDays);
         const hourlyRate = dailyRate / 8;
 
-        // Calculate earnings and deductions
         const basic = jobDetails.salary.basic || monthlyCTC * 0.4;
         const hra = jobDetails.salary.hra || monthlyCTC * 0.2;
         const allowances = jobDetails.salary.allowances || monthlyCTC * 0.1;
@@ -505,43 +492,29 @@ const generateBulkSalarySlips = async (req, res) => {
         const totalDeductions = providentFund + professionalTax + absentDeduction + lateDeduction;
         const netSalary = grossEarnings - totalDeductions;
 
+        // Generate slip number for bulk
+        const existingCount = await SalarySlip.countDocuments({ month: monthStr });
+        const slipNum = String(existingCount + results.success.length + 1).padStart(4, "0");
+        const slipNumber = `SAL/${currentYear}/${String(monthNumber).padStart(2, "0")}/${slipNum}`;
+
         const salarySlip = new SalarySlip({
           employeeId: employee._id,
           month: monthStr,
+          slipNumber,
           earnings: {
-            basic,
-            hra,
-            allowances,
-            dearnessAllowance: 0,
-            conveyanceAllowance: 0,
-            medicalAllowance: 0,
-            specialAllowance: 0,
-            overtimePay,
-            bonus: 0,
-            otherEarnings: 0,
+            basic, hra, allowances,
+            dearnessAllowance: 0, conveyanceAllowance: 0, medicalAllowance: 0,
+            specialAllowance: 0, overtimePay, bonus: 0, otherEarnings: 0,
           },
           deductions: {
-            providentFund,
-            professionalTax,
-            taxDeduction: 0,
-            loanDeduction: 0,
-            advanceDeduction: 0,
-            lateDeduction,
-            absentDeduction,
-            otherDeductions: 0,
+            providentFund, professionalTax, taxDeduction: 0, loanDeduction: 0,
+            advanceDeduction: 0, lateDeduction, absentDeduction, otherDeductions: 0,
           },
           attendanceSummary: {
-            totalWorkingDays,
-            presentDays,
-            absentDays,
-            lateDays,
-            halfDays: 0,
-            totalOvertimeHours,
-            totalWorkingHours: 0,
+            totalWorkingDays, presentDays, absentDays, lateDays, halfDays: 0,
+            totalOvertimeHours, totalWorkingHours: 0,
           },
-          grossEarnings,
-          totalDeductions,
-          netSalary,
+          grossEarnings, totalDeductions, netSalary,
           generatedBy: adminId,
         });
 
@@ -599,15 +572,9 @@ const getSalaryStatistics = async (req, res) => {
           totalDeductions: { $sum: "$totalDeductions" },
           totalNetSalary: { $sum: "$netSalary" },
           totalEmployees: { $sum: 1 },
-          paidCount: {
-            $sum: { $cond: [{ $eq: ["$paymentStatus", "Paid"] }, 1, 0] },
-          },
-          pendingCount: {
-            $sum: { $cond: [{ $eq: ["$paymentStatus", "Pending"] }, 1, 0] },
-          },
-          processedCount: {
-            $sum: { $cond: [{ $eq: ["$paymentStatus", "Processed"] }, 1, 0] },
-          },
+          paidCount: { $sum: { $cond: [{ $eq: ["$paymentStatus", "Paid"] }, 1, 0] } },
+          pendingCount: { $sum: { $cond: [{ $eq: ["$paymentStatus", "Pending"] }, 1, 0] } },
+          processedCount: { $sum: { $cond: [{ $eq: ["$paymentStatus", "Processed"] }, 1, 0] } },
         },
       },
     ]);
@@ -635,7 +602,6 @@ const getSalaryStatistics = async (req, res) => {
 };
 
 // Download Salary Slip PDF
-// ✅ UPDATED: Admin, Manager, and Employee (only their own) can download
 const downloadSalarySlipPDF = async (req, res) => {
   try {
     const { id } = req.params;
@@ -650,7 +616,6 @@ const downloadSalarySlipPDF = async (req, res) => {
       });
     }
 
-    // ✅ FIXED: Allow Admin, Manager, and Employee (only their own)
     const isAdmin = req.user.role === "Admin";
     const isManager = req.user.role === "Manager";
     const isOwner = slip.employeeId._id.toString() === req.user.id;

@@ -2,27 +2,20 @@ const mongoose = require("mongoose");
 
 const SalarySlipSchema = new mongoose.Schema(
   {
-    // Basic Information
     employeeId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
     },
-
-    // Salary Month (e.g., "2024-01" for January 2024)
     month: {
-      type: String, // Format: YYYY-MM
+      type: String,
       required: true,
     },
-
-    // Salary Slip Number (Auto-generated)
+    // ✅ ADD slipNumber BACK to schema
     slipNumber: {
       type: String,
-      unique: true,
-      sparse: true,  // ✅ ADDED - allows null values
     },
-
-    // ========== EARNINGS ==========
+    
     earnings: {
       basic: { type: Number, required: true, default: 0 },
       hra: { type: Number, required: true, default: 0 },
@@ -35,8 +28,6 @@ const SalarySlipSchema = new mongoose.Schema(
       bonus: { type: Number, default: 0 },
       otherEarnings: { type: Number, default: 0 },
     },
-
-    // ========== DEDUCTIONS ==========
     deductions: {
       providentFund: { type: Number, default: 0 },
       professionalTax: { type: Number, default: 0 },
@@ -47,8 +38,6 @@ const SalarySlipSchema = new mongoose.Schema(
       absentDeduction: { type: Number, default: 0 },
       otherDeductions: { type: Number, default: 0 },
     },
-
-    // ========== ATTENDANCE SUMMARY ==========
     attendanceSummary: {
       totalWorkingDays: { type: Number, default: 0 },
       presentDays: { type: Number, default: 0 },
@@ -58,13 +47,9 @@ const SalarySlipSchema = new mongoose.Schema(
       totalOvertimeHours: { type: Number, default: 0 },
       totalWorkingHours: { type: Number, default: 0 },
     },
-
-    // ========== CALCULATED TOTALS ==========
     grossEarnings: { type: Number, default: 0 },
     totalDeductions: { type: Number, default: 0 },
     netSalary: { type: Number, default: 0 },
-
-    // ========== PAYMENT DETAILS ==========
     paymentStatus: {
       type: String,
       enum: ["Pending", "Processed", "Paid"],
@@ -81,44 +66,15 @@ const SalarySlipSchema = new mongoose.Schema(
       bankName: { type: String, default: "" },
       ifscCode: { type: String, default: "" },
     },
-
-    // ========== PDF GENERATION ==========
     pdfUrl: { type: String, default: null },
-
     generatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
-
     remarks: { type: String, default: "" },
-
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true }
 );
 
-// ✅ FIXED: Generate slip number before saving (without async/await issue)
-SalarySlipSchema.pre("save", function(next) {
-  if (!this.slipNumber) {
-    const year = this.month.split("-")[0];
-    const month = this.month.split("-")[1];
-    
-    // Use this.constructor instead of mongoose.model
-    this.constructor.countDocuments({ month: this.month })
-      .then(count => {
-        this.slipNumber = `SAL/${year}/${month}/${String(count + 1).padStart(4, "0")}`;
-        next();
-      })
-      .catch(error => {
-        console.error("Error generating slip number:", error);
-        this.slipNumber = `SAL/${Date.now()}`;
-        next();
-      });
-  } else {
-    next();
-  }
-});
-
-// Index for faster queries
+// ✅ Keep only this unique index
 SalarySlipSchema.index({ employeeId: 1, month: 1 }, { unique: true });
-SalarySlipSchema.index({ slipNumber: 1 }, { unique: true, sparse: true });
-SalarySlipSchema.index({ paymentStatus: 1 });
 
 module.exports = mongoose.model("SalarySlip", SalarySlipSchema);
