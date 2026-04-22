@@ -29,6 +29,14 @@ const generateSalarySlip = async (req, res) => {
       });
     }
 
+    // ✅ Validate month
+    if (!month) {
+      return res.status(400).json({
+        success: false,
+        message: "month is required",
+      });
+    }
+
     // ✅ Convert month name to number (e.g., "January" -> 1)
     let monthNumber = month;
     if (typeof month === "string" && isNaN(month)) {
@@ -74,10 +82,16 @@ const generateSalarySlip = async (req, res) => {
     }
 
     const jobDetails = employee.jobDetails;
-    if (!jobDetails || !jobDetails.salary) {
+    if (!jobDetails || !jobDetails.salary || !jobDetails.salary.totalCTC) {
       return res.status(400).json({
         success: false,
         message: "Employee salary details not found. Please update employee's salary information first.",
+        requiredFields: {
+          totalCTC: jobDetails?.salary?.totalCTC || "Missing",
+          basic: jobDetails?.salary?.basic || "Missing",
+          hra: jobDetails?.salary?.hra || "Missing",
+          allowances: jobDetails?.salary?.allowances || "Missing"
+        }
       });
     }
 
@@ -113,7 +127,7 @@ const generateSalarySlip = async (req, res) => {
     );
 
     // ✅ Calculate daily rate
-    const monthlyCTC = jobDetails.salary.totalCTC || 0;
+    const monthlyCTC = jobDetails.salary.totalCTC;
     const dailyRate = calculateDailyRate(monthlyCTC, totalWorkingDays);
 
     // ✅ Calculate earnings
@@ -208,6 +222,16 @@ const generateSalarySlip = async (req, res) => {
     });
   } catch (error) {
     console.error("Generate Salary Slip Error:", error);
+    
+    // ✅ Handle duplicate key error specifically
+    if (error.code === 11000) {
+      return res.status(400).json({
+        success: false,
+        message: "Salary slip already exists for this employee and month",
+        error: "Duplicate entry",
+      });
+    }
+    
     return res.status(500).json({
       success: false,
       message: "Server error",
@@ -292,6 +316,7 @@ const getMySalarySlips = async (req, res) => {
 };
 
 // Get Salary Slip by ID
+// ✅ UPDATED: Admin, Manager, and Employee (only their own) can view
 const getSalarySlipById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -307,11 +332,15 @@ const getSalarySlipById = async (req, res) => {
       });
     }
 
-    // Check authorization
-    if (req.user.role !== "Admin" && req.user.role !== "Manager" && slip.employeeId._id.toString() !== req.user.id) {
+    // ✅ FIXED: Allow Admin, Manager, and Employee (only their own)
+    const isAdmin = req.user.role === "Admin";
+    const isManager = req.user.role === "Manager";
+    const isOwner = slip.employeeId._id.toString() === req.user.id;
+
+    if (!isAdmin && !isManager && !isOwner) {
       return res.status(403).json({
         success: false,
-        message: "Unauthorized to view this salary slip",
+        message: "Unauthorized to view this salary slip. Only Admin, Manager, or the employee themselves can view.",
       });
     }
 
@@ -426,11 +455,11 @@ const generateBulkSalarySlips = async (req, res) => {
         }
 
         const jobDetails = employee.jobDetails;
-        if (!jobDetails || !jobDetails.salary) {
+        if (!jobDetails || !jobDetails.salary || !jobDetails.salary.totalCTC) {
           results.failed.push({
             employeeId: employee._id,
             name: employee.name,
-            reason: "Salary details not found",
+            reason: "Salary details not found or incomplete",
           });
           continue;
         }
@@ -458,7 +487,7 @@ const generateBulkSalarySlips = async (req, res) => {
           0
         );
 
-        const monthlyCTC = jobDetails.salary.totalCTC || 0;
+        const monthlyCTC = jobDetails.salary.totalCTC;
         const dailyRate = calculateDailyRate(monthlyCTC, totalWorkingDays);
         const hourlyRate = dailyRate / 8;
 
@@ -523,6 +552,7 @@ const generateBulkSalarySlips = async (req, res) => {
           slipNumber: salarySlip.slipNumber,
         });
       } catch (err) {
+        console.error(`Error generating salary for ${employee.name}:`, err.message);
         results.failed.push({
           employeeId: employee._id,
           name: employee.name,
@@ -605,6 +635,7 @@ const getSalaryStatistics = async (req, res) => {
 };
 
 // Download Salary Slip PDF
+// ✅ UPDATED: Admin, Manager, and Employee (only their own) can download
 const downloadSalarySlipPDF = async (req, res) => {
   try {
     const { id } = req.params;
@@ -619,11 +650,15 @@ const downloadSalarySlipPDF = async (req, res) => {
       });
     }
 
-    // Check authorization
-    if (req.user.role !== "Admin" && req.user.role !== "Manager" && slip.employeeId._id.toString() !== req.user.id) {
+    // ✅ FIXED: Allow Admin, Manager, and Employee (only their own)
+    const isAdmin = req.user.role === "Admin";
+    const isManager = req.user.role === "Manager";
+    const isOwner = slip.employeeId._id.toString() === req.user.id;
+
+    if (!isAdmin && !isManager && !isOwner) {
       return res.status(403).json({
         success: false,
-        message: "Unauthorized to download this salary slip",
+        message: "Unauthorized to download this salary slip. Only Admin, Manager, or the employee themselves can download.",
       });
     }
 
