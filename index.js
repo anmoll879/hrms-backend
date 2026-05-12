@@ -58,7 +58,7 @@ io.on("connection", (socket) => {
         chat = new PrivateChat({ participants: [user1Id, user2Id] });
         await chat.save();
       }
-      
+
       const roomId = chat._id.toString();
       socket.join(roomId);
 
@@ -70,8 +70,9 @@ io.on("connection", (socket) => {
       });
 
       const clearedAt = clearInfo?.clearedAt || new Date(0);
-      
+
       // Fetch messages for this chat room
+      // Find this section in joinPrivateRoom handler
       const messages = await Message.find({
         chat: roomId,
         createdAt: { $gt: clearedAt },
@@ -88,16 +89,56 @@ io.on("connection", (socket) => {
           populate: { path: "sender", select: "name email" },
         });
 
-      // console.log("message history : ", messages);
+      // ✅ ADD THIS FILTERING CODE
+      const validMessages = messages.filter(msg => {
+        // Remove messages where sender is null (deleted user)
+        if (!msg.sender) {
+          console.log(`Filtering out message ${msg._id} with null sender`);
+          return false;
+        }
 
-      console.log(`User ${user1Id} joined private room: ${roomId}`);
+        // Clean up replyTo if the replied message sender was deleted
+        if (msg.replyTo && !msg.replyTo.sender) {
+          msg.replyTo = null;
+        }
 
-      // Emit messages to user who joined
+        return true;
+      });
+
+      console.log(`Original messages: ${messages.length}, Valid messages: ${validMessages.length}`);
+
+      // 👇 Send validMessages instead of messages
       socket.emit("messageHistory", {
         roomId,
-        messages: messages.reverse(),
+        messages: validMessages.reverse(),  // ← Now only messages with valid senders
         status: 200,
       });
+      // const messages = await Message.find({
+      //   chat: roomId,
+      //   createdAt: { $gt: clearedAt },
+      // })
+      //   .sort({ createdAt: -1 })
+      //   .limit(50)
+      //   .populate({
+      //     path: "sender",
+      //     select: "name email",
+      //   })
+      //   .populate("reactions.user", "name email")
+      //   .populate({
+      //     path: "replyTo",
+      //     populate: { path: "sender", select: "name email" },
+      //   });
+
+      // // console.log("message history : ", messages);
+
+      // console.log(`User ${user1Id} joined private room: ${roomId}`);
+
+      // // Emit messages to user who joined
+      // socket.emit("messageHistory", {
+      //   roomId,
+      //   messages: messages.reverse(),
+      //   status: 200,
+      // });
     } catch (error) {
       console.error("Error joining private room:", error);
       socket.emit("error", { message: "Failed to join private chat room." });
@@ -158,14 +199,42 @@ io.on("connection", (socket) => {
             populate: { path: "sender", select: "name email" },
           });
 
+        // Add filtering before callback
+        const validMessages = messages.filter(msg => {
+          if (!msg.sender) return false;
+          if (msg.replyTo && !msg.replyTo.sender) msg.replyTo = null;
+          return true;
+        });
+
         callback({
           status: 200,
           message: "Older messages fetched successfully",
           roomId,
           participants: chat.participants,
-          messages: messages.reverse(),
+          messages: validMessages.reverse(),
           hasMore: messages.length === limit,
         });
+        // const messages = await Message.find(query)
+        //   .sort({ createdAt: -1 })
+        //   .limit(limit)
+        //   .populate({
+        //     path: "sender",
+        //     select: "name email"
+        //   })
+        //   .populate("reactions.user", "name email")
+        //   .populate({
+        //     path: "replyTo",
+        //     populate: { path: "sender", select: "name email" },
+        //   });
+
+        // callback({
+        //   status: 200,
+        //   message: "Older messages fetched successfully",
+        //   roomId,
+        //   participants: chat.participants,
+        //   messages: messages.reverse(),
+        //   hasMore: messages.length === limit,
+        // });
       } catch (error) {
         console.error("Error loading older messages:", error);
         callback({
@@ -234,8 +303,38 @@ io.on("connection", (socket) => {
           createdAt: 1,
         });
 
+      // ✅ NEW CODE: Filter out messages with null sender
+      const validMessages = messages.filter(msg => {
+        if (!msg.sender) return false;
+        if (msg.replyTo && !msg.replyTo.sender) {
+          msg.replyTo = null;
+        }
+        return true;
+      });
+
       // 🧠 3️⃣ Send group details and filtered messages to user (not the whole room)
-      socket.emit("groupDetails", { group, messages });
+      socket.emit("groupDetails", { group, messages: validMessages });
+      // const messages = await Message.find({
+      //   group: groupId,
+      //   createdAt: { $gt: clearedAt },
+      // })
+      //   // .sort({ createdAt: -1 })
+      //   // .limit(50)
+      //   .populate({
+      //     path: "sender",
+      //     select: "name email",
+      //   })
+      //   .populate("reactions.user", "name email")
+      //   .populate({
+      //     path: "replyTo",
+      //     populate: { path: "sender", select: "name" },
+      //   })
+      //   .sort({
+      //     createdAt: 1,
+      //   });
+
+      // // 🧠 3️⃣ Send group details and filtered messages to user (not the whole room)
+      // socket.emit("groupDetails", { group, messages });
 
       console.log(`User ${userId} joined group room: ${groupId}`);
     } catch (error) {
@@ -248,6 +347,7 @@ io.on("connection", (socket) => {
 
   // Send message (to group or private)
   socket.on("sendMessage", async (messageData, callback) => {
+    console.log("📦 Full messageData:", JSON.stringify(messageData, null, 2));
     const {
       senderId,
       receiverId,
@@ -256,8 +356,15 @@ io.on("connection", (socket) => {
       messageType,
       replyToMessageId,
       caption,
+      fileUrl,
+      fileName,
+      fileSize,
+      fileType,
+      fileMetadata,
     } = messageData;
     console.log("caption : ", caption);
+    console.log("✅ senderId is present:", senderId);
+    console.log("📝 senderId type:", typeof senderId);
 
     console.log("sending message");
 
@@ -274,9 +381,11 @@ io.on("connection", (socket) => {
         });
 
         if (!chat) {
+          console.error("❌ Private chat not found");
           return callback?.({ error: "Private chat room not found." });
         }
 
+          console.log("✅ Chat found:", chat._id);
         chatId = chat._id;
 
         const receiverKey = receiverId.toString();
@@ -298,6 +407,11 @@ io.on("connection", (socket) => {
           caption,
           status: "sent",
           replyTo: replyToMessageId || null,
+          fileUrl: fileUrl || null,
+          fileName: fileName || null,
+          fileSize: fileSize || null,
+          fileType: fileType || null,
+          fileMetadata: fileMetadata || null,
         });
 
         await message.save();
@@ -347,6 +461,12 @@ io.on("connection", (socket) => {
           status: "sent",
           caption,
           replyTo: replyToMessageId || null,
+          // ✅ ADD THESE 5 LINES
+          fileUrl: fileUrl || null,
+          fileName: fileName || null,
+          fileSize: fileSize || null,
+          fileType: fileType || null,
+          fileMetadata: fileMetadata || null,
         });
 
         await message.save();
@@ -512,7 +632,7 @@ io.on("connection", (socket) => {
   socket.on(
     "adminDeleteGroupMessage",
     async ({ groupId, messageId, adminId }, callback) => {
-      try { 
+      try {
         const group = await Group.findById(groupId);
         if (!group) {
           return callback?.({ success: false, message: "Group not found." });
@@ -535,7 +655,7 @@ io.on("connection", (socket) => {
             success: false,
             message: "Message not found in this group.",
           });
-        } 
+        }
 
         await Message.findByIdAndDelete(messageId);
 

@@ -29,7 +29,7 @@ const MessageSchema = new mongoose.Schema(
     },
     messageType: {
       type: String,
-      enum: ["text", "image", "video", "file", "sticker"],
+      enum: ["text", "image", "video", "file", "sticker", "document"],
       default: "text",
     },
     isForwarded: {
@@ -53,7 +53,19 @@ const MessageSchema = new mongoose.Schema(
     },
     isEdited: { type: Boolean, default: false },
     seenBy: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+    fileUrl: { type: String, default: null },
+    fileName: { type: String, default: null },
+    fileSize: { type: Number, default: null },
+    fileType: { type: String, default: null }, // mime type
+    fileMetadata: {
+      width: { type: Number, default: null },
+      height: { type: Number, default: null },
+      duration: { type: Number, default: null }, // for videos
+      thumbnail: { type: String, default: null }, // thumbnail URL for images/videos
+    },
   },
+
+
   { timestamps: true }
 );
 

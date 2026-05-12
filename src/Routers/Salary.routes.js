@@ -6,6 +6,7 @@ const {
   getSalarySlipById,
   generateBulkSalarySlips,
   downloadSalarySlipPDF,
+  downloadMultipleSalarySlips,
 } = require("../Controllers/Salary.controller");
 
 const router = express.Router();
@@ -17,8 +18,9 @@ const router = express.Router();
 // | 1 | /generate | POST | ✅ | ✅ | ❌ |
 // | 2 | /bulk-generate | POST | ✅ | ✅ | ❌ |
 // | 3 | /my-slips | GET | ✅ | ✅ | ✅ |
-// | 4 | /:id | GET | ✅ | ✅ | ✅* |
-// | 5 | /:id/download | GET | ✅ | ✅ | ✅* |
+// | 4 | /download-multiple | GET | ✅ | ✅ | ✅* |
+// | 5 | /:id | GET | ✅ | ✅ | ✅* |
+// | 6 | /:id/download | GET | ✅ | ✅ | ✅* |
 // 
 // *Employee sirf apni salary slip dekh/download kar sakta hai
 
@@ -157,6 +159,57 @@ router.post("/bulk-generate", auth("Admin", "Manager"), generateBulkSalarySlips)
  *         description: My salary slips retrieved
  */
 router.get("/my-slips", auth("Employee", "Admin", "Manager"), getMySalarySlips);
+
+// ✅ IMPORTANT: download-multiple route MUST come before /:id routes
+/**
+ * @swagger
+ * /crm/v1/api/salary/download-multiple:
+ *   get:
+ *     summary: Download multiple salary slips (3 months, 6 months, or 1 year)
+ *     description: |
+ *       **Allowed Roles:** `Admin`, `Manager`, `Employee`
+ *       
+ *       **Parameters:**
+ *       - employeeId: Employee ID (required)
+ *       - duration: 3months, 6months, or 1year (required)
+ *       
+ *       **Example Request:**
+ *       ```
+ *       GET /crm/v1/api/salary/download-multiple?employeeId=69e7500e096e53c9135e28c0&duration=3months
+ *       ```
+ *     tags: [Salary]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: employeeId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Employee ID
+ *       - in: query
+ *         name: duration
+ *         required: true
+ *         schema:
+ *           type: string
+ *           enum: [3months, 6months, 1year]
+ *         description: Duration filter (3 months, 6 months, or 1 year)
+ *     responses:
+ *       200:
+ *         description: PDF file download containing all salary slips
+ *         content:
+ *           application/pdf:
+ *             schema:
+ *               type: string
+ *               format: binary
+ *       400:
+ *         description: Missing required parameters
+ *       403:
+ *         description: Forbidden
+ *       404:
+ *         description: No salary slips found
+ */
+router.get("/download-multiple", auth("Employee", "Admin", "Manager"), downloadMultipleSalarySlips);
 
 /**
  * @swagger

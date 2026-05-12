@@ -337,9 +337,10 @@ const getSalarySlipById = async (req, res) => {
       });
     }
 
+    // ✅ FIXED: Convert both to string for comparison
     const isAdmin = req.user.role === "Admin";
     const isManager = req.user.role === "Manager";
-    const isOwner = slip.employeeId._id.toString() === req.user.id;
+    const isOwner = String(slip.employeeId._id) === String(req.user.id);
 
     if (!isAdmin && !isManager && !isOwner) {
       return res.status(403).json({
@@ -361,6 +362,7 @@ const getSalarySlipById = async (req, res) => {
     });
   }
 };
+
 
 // Update Salary Slip Status
 const updateSalarySlipStatus = async (req, res) => {
@@ -616,9 +618,12 @@ const downloadSalarySlipPDF = async (req, res) => {
       });
     }
 
+    // ✅ FIXED: Use string comparison (both are strings from middleware)
+    const userId = req.user.id;
+    const slipOwnerId = slip.employeeId._id.toString();
     const isAdmin = req.user.role === "Admin";
     const isManager = req.user.role === "Manager";
-    const isOwner = slip.employeeId._id.toString() === req.user.id;
+    const isOwner = userId === slipOwnerId;
 
     if (!isAdmin && !isManager && !isOwner) {
       return res.status(403).json({
@@ -658,7 +663,142 @@ const downloadSalarySlipPDF = async (req, res) => {
     });
   }
 };
+const downloadMultipleSalarySlips = async (req, res) => {
+  try {
+    const { employeeId, duration } = req.query;
 
+    console.log("=== DOWNLOAD MULTIPLE DEBUG ===");
+    console.log("User ID from token:", req.user.id);
+    console.log("User Role:", req.user.role);
+    console.log("EmployeeId param:", employeeId);
+    console.log("Duration:", duration);
+
+    if (!employeeId) {
+      return res.status(400).json({
+        success: false,
+        message: "employeeId is required",
+      });
+    }
+
+    if (!duration || !["3months", "6months", "1year"].includes(duration)) {
+      return res.status(400).json({
+        success: false,
+        message: "duration is required. Valid values: 3months, 6months, 1year",
+      });
+    }
+
+    // ✅ FIXED: Proper ID comparison (both are strings now from middleware)
+    const userId = req.user.id;  // Already string from auth middleware
+    const requestedId = employeeId;
+    
+    const isAdmin = req.user.role === "Admin";
+    const isManager = req.user.role === "Manager";
+    const isOwner = userId === requestedId;
+
+    console.log("UserID:", userId);
+    console.log("RequestedID:", requestedId);
+    console.log("IsOwner:", isOwner);
+    console.log("IsAdmin:", isAdmin);
+    console.log("IsManager:", isManager);
+
+    if (!isAdmin && !isManager && !isOwner) {
+      return res.status(403).json({
+        success: false,
+        message: "Unauthorized to download salary slips. Only Admin, Manager, or the employee themselves can download.",
+      });
+    }
+
+    // Get employee details
+    const employee = await User.findById(employeeId)
+      .populate("jobDetails")
+      .populate("department", "name");
+
+    if (!employee) {
+      return res.status(404).json({
+        success: false,
+        message: "Employee not found",
+      });
+    }
+
+    // Calculate date range based on duration
+    const currentDate = new Date();
+    let monthsToGoBack = 0;
+    
+    switch (duration) {
+      case "3months":
+        monthsToGoBack = 3;
+        break;
+      case "6months":
+        monthsToGoBack = 6;
+        break;
+      case "1year":
+        monthsToGoBack = 12;
+        break;
+      default:
+        monthsToGoBack = 3;
+    }
+
+    // Generate list of months to fetch
+    const monthsList = [];
+    for (let i = 0; i < monthsToGoBack; i++) {
+      const date = new Date(currentDate.getFullYear(), currentDate.getMonth() - i, 1);
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      monthsList.push(`${year}-${month}`);
+    }
+
+    console.log("Searching months:", monthsList);
+
+    // Fetch salary slips for these months
+    const salarySlips = await SalarySlip.find({
+      employeeId,
+      month: { $in: monthsList }
+    }).sort({ month: 1 });
+
+    console.log("Found salary slips:", salarySlips.length);
+
+    if (!salarySlips.length) {
+      return res.status(404).json({
+        success: false,
+        message: `No salary slips found for the last ${monthsToGoBack} months`,
+      });
+    }
+
+    // Prepare employee data for PDF
+    const employeeData = {
+      name: employee.name,
+      employeeId: employee.employeeId,
+      designation: employee.jobDetails?.designation || "N/A",
+      department: employee.department?.name || "N/A",
+      joiningDate: employee.jobDetails?.joiningDate
+        ? new Date(employee.jobDetails.joiningDate).toLocaleDateString()
+        : "N/A",
+    };
+
+    // Generate combined PDF
+    const pdfBuffer = await PDFGeneratorService.generateMultipleSalarySlips(
+      salarySlips,
+      employeeData,
+      { monthsToGoBack, duration }
+    );
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename=salary_slips_${employee.name.replace(/\s/g, '_')}_${duration}.pdf`
+    );
+    res.send(pdfBuffer);
+  } catch (error) {
+    console.error("Download Multiple Salary Slips Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Server error",
+      error: error.message,
+    });
+  }
+};
+
+// ==================== MODULE EXPORTS ====================
 module.exports = {
   generateSalarySlip,
   getEmployeeSalarySlips,
@@ -668,4 +808,5 @@ module.exports = {
   generateBulkSalarySlips,
   getSalaryStatistics,
   downloadSalarySlipPDF,
+  downloadMultipleSalarySlips,  // ✅ ADDED
 };

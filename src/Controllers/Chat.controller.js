@@ -2,7 +2,7 @@
 const Message = require("../Models/Message.model");
 const PrivateChat = require("../Models/PrivateChat.model");
 const Group = require("../Models/Group.model");
-const {User} = require("../Models/User.model");
+const { User } = require("../Models/User.model");
 
 
 
@@ -89,7 +89,7 @@ const addGroupMembers = async (req, res) => {
     try {
         const { groupId } = req.params;
         const { members } = req.body;
-        
+
         if (!groupId || !members || members.length === 0) {
             return res
                 .status(400)
@@ -275,6 +275,12 @@ const getPrivateChats = async (req, res) => {
                         _id: chat.lastMessage.sender._id,
                         name: chat.lastMessage.sender.name,
                     },
+                    // ✅ ADD THESE FILE FIELDS
+                    fileUrl: chat.lastMessage.fileUrl,
+                    fileName: chat.lastMessage.fileName,
+                    fileSize: chat.lastMessage.fileSize,
+                    fileType: chat.lastMessage.fileType,
+                    messageType: chat.lastMessage.messageType,
                 };
             }
 
