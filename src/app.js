@@ -18,7 +18,8 @@ const allowedOrigins = [
     "http://localhost:5173",
     "http://localhost:3000",
     "http://localhost:8080",
-    "https://hrms-5zif.onrender.com"  // Add your frontend URL
+    "https://hrms-5zif.onrender.com",  // Add your frontend URl
+    "https://hrms-2-h4ow.onrender.com"
 ];
 
 // ✅ FIXED: CORS middleware without app.options('*')

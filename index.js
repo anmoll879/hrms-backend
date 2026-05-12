@@ -21,6 +21,7 @@ const allowedOrigins = [
   "http://localhost:5173",
   "https://crm-frontend-bnsv.onrender.com",
   "https://crm-frontend-95md.onrender.com",
+  "https://hrms-2-h4ow.onrender.com"
 ];
 
 const io = new Server(server, {
